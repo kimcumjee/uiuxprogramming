@@ -931,7 +931,9 @@ body.dark .secondary-button:hover {
 #dayRecords[hidden],
 #dayEmpty[hidden],
 #deleteConfirm[hidden],
-#searchClear[hidden] {
+#searchClear[hidden],
+.draft-notice[hidden],
+#draft-discard[hidden] {
   display: none;
 }
 
@@ -1299,6 +1301,48 @@ body.dark .week-search input.has-error {
 
 .record-gate a {
   display: inline-block;
+}
+
+/* ---------- 13주차 · 작성 중 임시 보관 안내 ----------
+   문장과 버튼을 한 줄에 두고, 좁은 화면에서는 버튼이 다음 줄로 내려갑니다.
+   문장이 비면 테두리까지 감춰 빈 상자가 남지 않게 합니다. */
+.draft-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background-color: var(--surface-soft);
+}
+
+.draft-notice p {
+  margin: 0;
+  color: var(--ink);
+}
+
+.draft-notice .secondary-button {
+  flex: 0 0 auto;
+}
+
+.draft-notice:has(p:empty) {
+  display: none;
+}
+
+.draft-notice.is-failed {
+  border-color: var(--danger);
+}
+
+.draft-notice.is-failed p {
+  color: var(--danger);
+}
+
+@media (max-width: 900px) {
+  .draft-notice {
+    flex-wrap: wrap;
+  }
 }
 
 /* ---------- 10주차 · 기록 모아 보기 ---------- */
