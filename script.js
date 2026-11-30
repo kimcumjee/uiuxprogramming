@@ -277,7 +277,9 @@ let isSaving = false;
 
 // 현재 단계만 보여 주고, 지금 어디인지 진행 표시에 적습니다.
 // 9주차: 단계가 바뀌면 새 단계 제목으로 초점을 옮겨 현재 위치를 알려 줍니다.
-function showRecordStep(step) {
+// 13주차: 1~3단계로 옮길 때마다 작성 중인 값과 단계를 임시 보관합니다.
+// 새로고침 뒤 복구할 때는 moveFocus 를 false 로 넘겨, 페이지를 열자마자 초점을 빼앗지 않습니다.
+function showRecordStep(step, moveFocus = true) {
   currentStep = step;
 
   recordSteps.forEach(function (item) {
@@ -290,7 +292,9 @@ function showRecordStep(step) {
 
   const heading = recordSteps[step - 1].querySelector("h3");
   heading.tabIndex = -1;
-  heading.focus();
+  if (moveFocus) heading.focus();
+
+  if (step <= 3) saveDraft();
 }
 
 /* ---------- 9주차 · 조건부 입력을 한 함수에서 갱신 ----------
@@ -425,6 +429,7 @@ recordMinutes.addEventListener("input", function () {
 function openRecordForm() {
   recordGate.hidden = true;
   recordProgress.hidden = false;
+  draftNotice.hidden = false;
   recordForm.hidden = false;
 }
 
@@ -486,6 +491,8 @@ function setSubmitState(loading, message) {
   recordForm.setAttribute("aria-busy", String(loading));
   recordSaveButton.disabled = loading;
   recordBack3.disabled = loading;
+  // 13주차: 저장하는 동안에는 [처음부터 입력하기]도 잠가, 저장 중인 값이 지워지지 않게 합니다.
+  draftDiscard.disabled = loading;
   recordSaveButton.textContent = loading ? "칸을 채우는 중…" : SAVE_LABEL;
   submitStatus.textContent = message;
   submitStatus.classList.toggle("is-failed", !loading && message.startsWith("저장하지 못했습니다"));
@@ -539,6 +546,8 @@ recordForm.addEventListener("submit", async function (event) {
 
   try {
     await persistRecord(record);
+    // 13주차: 저장에 성공했을 때만 임시값을 지웁니다. 실패하면 위에서 catch 로 가므로 임시값이 남습니다.
+    clearDraft();
     setSubmitState(false, "오늘 칸을 채웠습니다.");
     recordDone.textContent = describeRecord(record) +
       " 기록을 저장했습니다. [이번 주 기록 보기]에서 채운 칸을 확인할 수 있습니다.";
@@ -553,6 +562,8 @@ recordForm.addEventListener("submit", async function (event) {
 /* ---------- 다시 시작: 입력·오류·선택·진행·저장 상태를 모두 초기화 ----------
    이번 주 기록의 [새 기록 더하기]도 같은 함수로 흐름을 처음부터 엽니다. */
 function resetRecordFlow() {
+  // 13주차: 새 기록은 빈 양식에서 시작합니다. 저장된 기록 목록(records)은 그대로입니다.
+  clearDraft();
   recordForm.reset();
   syncMethodFields();
   focusHelp.hidden = true;
@@ -575,6 +586,139 @@ function resetRecordFlow() {
 }
 
 document.querySelector("#recordRestart").addEventListener("click", resetRecordFlow);
+
+
+/* ===================================================================
+   13주차 · 작성 중 새로고침에 대비한 임시 보관과 복구
+   QA 에서 찾은 문제: 3단계 확인 화면까지 와서 새로고침하면 안내 확인부터 다시 하고
+   과목·시간·집중도·공부 방식을 모두 다시 입력해야 했습니다.
+   - 보관: 과목·시간·집중도·공부 방식·1~3단계 위치 → sessionStorage (현재 탭에서만 유지)
+   - 보관하지 않음: 아무것도 바꾸지 않은 기본 양식, 저장이 끝난 4단계
+   - 지우는 때: 저장 성공, [처음부터 입력하기], [다시 기록하기]·[새 기록 더하기]
+   저장이 끝난 기록은 지금처럼 records 에 남고, 임시값과 수명이 다릅니다.
+   =================================================================== */
+
+const draftKey = "haruhankan-record-draft-v1";
+const draftNotice = document.querySelector(".draft-notice");
+const draftStatus = document.querySelector("#draft-status");
+const draftDiscard = document.querySelector("#draft-discard");
+
+const DRAFT_SAVED = "작성 내용을 임시 보관했습니다. 새로고침해도 이어서 작성할 수 있습니다.";
+const DRAFT_FAILED = "작성 내용을 임시 보관하지 못했습니다. 새로고침하면 지금 입력한 내용이 사라질 수 있습니다.";
+
+function setDraftStatus(message, failed = false) {
+  // 같은 문장을 다시 넣지 않아, 글자를 칠 때마다 화면 낭독기가 반복해서 읽지 않게 합니다.
+  if (draftStatus.textContent !== message) draftStatus.textContent = message;
+  draftNotice.classList.toggle("is-failed", failed);
+}
+
+function getDraftValues() {
+  return {
+    subject: recordSubject.value,
+    minutes: recordMinutes.value,
+    focus: recordForm.querySelector('input[name="focus"]:checked')?.value || "좋음",
+    withMethod: methodOption.checked,
+    method: recordForm.querySelector('input[name="method"]:checked')?.value || "문제 풀기",
+    step: currentStep
+  };
+}
+
+// 기본값에서 하나라도 바뀌었을 때만 초안으로 봅니다.
+function hasDraftInput(draft) {
+  return Boolean(draft.subject || draft.minutes || draft.focus !== "좋음" || draft.withMethod);
+}
+
+function saveDraft() {
+  if (currentStep > 3) return;
+
+  const draft = getDraftValues();
+  if (!hasDraftInput(draft)) {
+    clearDraft();
+    return;
+  }
+
+  try {
+    sessionStorage.setItem(draftKey, JSON.stringify(draft));
+    setDraftStatus(DRAFT_SAVED);
+  } catch {
+    // 저장소를 쓰지 못해도 지금 입력칸의 값은 건드리지 않습니다.
+    setDraftStatus(DRAFT_FAILED, true);
+  }
+}
+
+recordForm.addEventListener("input", saveDraft);
+recordForm.addEventListener("change", saveDraft);
+
+function readDraft() {
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(draftKey));
+    if (!draft || typeof draft.subject !== "string" || typeof draft.minutes !== "string") {
+      return null;
+    }
+    return draft;
+  } catch {
+    return null;
+  }
+}
+
+function clearDraft() {
+  try {
+    sessionStorage.removeItem(draftKey);
+  } catch {
+    // 저장소를 쓸 수 없는 경우에도 화면 정리는 계속합니다.
+  }
+  draftDiscard.hidden = true;
+  setDraftStatus("");
+}
+
+// 화면에 있는 선택지 중 하나일 때만 그 값을 쓰고, 아니면 기본값으로 돌립니다.
+function pickAllowed(value, allowed, fallback) {
+  return allowed.includes(value) ? value : fallback;
+}
+
+function restoreDraft() {
+  const draft = readDraft();
+  if (!draft) return;
+
+  // 초안은 안내를 확인하고 기록을 시작한 뒤에만 생기므로, 확인 상태와 입력 화면을 함께 되살립니다.
+  agreeCheck.checked = true;
+  handleAgreeChange();
+  openRecordForm();
+
+  // 값을 코드로 넣으면 input 이벤트가 생기지 않으므로 글자 수·도움말을 직접 맞춥니다.
+  recordSubject.value = draft.subject.slice(0, 20);
+  recordMinutes.value = /^\d{0,4}$/.test(draft.minutes) ? draft.minutes : "";
+  updateSubjectExperience();
+  updateMinutesExperience();
+
+  const focus = pickAllowed(draft.focus, ["좋음", "보통", "아쉬움"], "좋음");
+  recordForm.elements.namedItem("focus").value = focus;
+  focusHelp.hidden = focus !== "아쉬움";
+
+  methodOption.checked = draft.withMethod === true;
+  recordForm.elements.namedItem("method").value =
+    pickAllowed(draft.method, ["강의 듣기", "문제 풀기", "복습·정리"], "문제 풀기");
+  // 체크 상태를 넣은 뒤 불러야 공부 방식 영역의 표시와 disabled 가 체크와 맞습니다.
+  syncMethodFields();
+
+  // 1단계 값이 지금 기준을 통과할 때만 2·3단계로 돌아갑니다. 아니면 1단계에서 다시 확인합니다.
+  const validStep = Number.isInteger(draft.step) && draft.step >= 1 && draft.step <= 3;
+  const stepOneOk = recordSubject.value.trim().length >= 2 && getMinutesProblem() === "";
+  const step = validStep && (draft.step === 1 || stepOneOk) ? draft.step : 1;
+
+  if (step === 3) recordSummary.textContent = describeRecord(readRecordForm());
+  showRecordStep(step, false);
+
+  // showRecordStep 이 다시 보관하며 문장을 바꾸므로, 복구 안내는 그다음에 적습니다.
+  setDraftStatus("작성하던 기록을 불러왔습니다. " + step + "단계 " + stepNames[step - 1] + "부터 이어서 작성하세요.");
+  draftDiscard.hidden = false;
+}
+
+draftDiscard.addEventListener("click", function () {
+  if (isSaving) return;
+  resetRecordFlow();
+  setDraftStatus("처음부터 입력할 수 있습니다. 이전에 작성하던 내용은 지웠습니다.");
+});
 
 
 /* ===================================================================
@@ -1143,3 +1287,6 @@ recordEmpty.querySelector("a").addEventListener("click", function (event) {
 
 // 이번 주 기록은 처음부터 보이므로 페이지를 열 때 한 번 그립니다.
 renderBoard();
+
+// 13주차: 기록 목록까지 그린 뒤, 이 탭에 남은 작성 중 초안이 있으면 한 번 복구합니다.
+restoreDraft();
