@@ -768,9 +768,12 @@ function formatDay(date) {
 }
 
 /* ---------- 기록 데이터 ----------
-   프로토타입이므로 지난 6일은 예시 기록을 넣어 둡니다.
-   4일 전은 일부러 비워 연속 일수가 끊긴 경우를 볼 수 있게 했습니다. */
-let records = [
+   처음 방문하면 지난 6일에 예시 기록을 넣어 둡니다.
+   4일 전은 일부러 비워 연속 일수가 끊긴 경우를 볼 수 있게 했습니다.
+   14주차: 저장을 마친 기록은 localStorage 에 남겨, 새로고침하거나 다음 날 다시 열어도 칸이 그대로 있습니다.
+   작성 중인 초안(13주차, sessionStorage)과는 수명이 달라 다른 저장소와 키를 씁니다. */
+const recordsKey = "haruhankan-records-v1";
+const sampleRecords = [
   { id: 1, date: toDateKey(daysAgo(6)), subject: "자료구조", minutes: 60, focus: "보통" },
   { id: 2, date: toDateKey(daysAgo(5)), subject: "영어 단어", minutes: 30, focus: "좋음" },
   { id: 3, date: toDateKey(daysAgo(3)), subject: "자료구조", minutes: 90, focus: "좋음", method: "문제 풀기" },
@@ -778,7 +781,53 @@ let records = [
   { id: 5, date: toDateKey(daysAgo(1)), subject: "자료구조", minutes: 40, focus: "보통" },
   { id: 6, date: toDateKey(daysAgo(1)), subject: "영어 단어", minutes: 20, focus: "좋음" }
 ];
-let nextRecordId = 7;
+
+// 저장된 값이 기록 모양인지 확인합니다. 하나라도 어긋나면 그 기록만 건너뜁니다.
+function isValidRecord(record) {
+  return Boolean(record) &&
+    Number.isInteger(record.id) &&
+    typeof record.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(record.date) &&
+    typeof record.subject === "string" && record.subject.trim().length >= 1 &&
+    Number.isInteger(record.minutes) && record.minutes >= 1 && record.minutes <= 1440 &&
+    ["좋음", "보통", "아쉬움"].includes(record.focus);
+}
+
+// 저장한 적이 없으면(null) 예시 기록으로 시작합니다. 모두 지워 빈 배열이면 빈 상태를 그대로 존중합니다.
+function loadRecords() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(recordsKey));
+    if (!Array.isArray(saved)) return sampleRecords.slice();
+    return saved.filter(isValidRecord).map(function (record) {
+      return {
+        id: record.id,
+        date: record.date,
+        subject: record.subject.slice(0, 20),
+        minutes: record.minutes,
+        focus: record.focus,
+        method: typeof record.method === "string" ? record.method : ""
+      };
+    });
+  } catch {
+    return sampleRecords.slice();
+  }
+}
+
+// 성공하면 true. 저장소를 쓰지 못하면 화면의 기록은 그대로 두고 false 를 돌려줍니다.
+function persistRecords() {
+  try {
+    localStorage.setItem(recordsKey, JSON.stringify(records));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const RECORDS_NOT_KEPT = "이 기기에 기록을 보관하지 못했습니다. 화면에는 보이지만 새로고침하면 사라질 수 있습니다.";
+
+let records = loadRecords();
+let nextRecordId = records.reduce(function (max, record) {
+  return Math.max(max, record.id);
+}, 0) + 1;
 
 let selectedOffset = null;  // 지금 열어 둔 날짜 (오늘에서 며칠 전인지)
 let searchKeyword = "";     // 지금 적용된 검색어 (없으면 빈 문자열)
@@ -812,6 +861,10 @@ function saveTodayRecord(record) {
     method: record.method
   });
   nextRecordId = nextRecordId + 1;
+  const kept = persistRecords();
+
+  // 14주차: 다른 집중도만 보고 있었다면 방금 저장한 카드가 가려집니다. 저장 뒤에는 [전체]로 돌려놓습니다.
+  setFilter("all");
 
   // 10주차: 기록 보드는 항상 보이므로 오늘 칸과 기록 목록을 바로 갱신합니다.
   selectedOffset = 0;
@@ -819,6 +872,7 @@ function saveTodayRecord(record) {
   boardMessage.textContent = "";
   justFilled = true;
   renderBoard();
+  if (!kept) boardMessage.textContent = RECORDS_NOT_KEPT;
 }
 
 /* ---------- 연속 일수 ----------
@@ -1069,6 +1123,8 @@ document.querySelector("#deleteYes").addEventListener("click", function () {
     return record.id !== pendingDeleteId;
   });
   pendingDeleteId = null;
+  // 14주차: 지운 결과도 기기에 남겨, 새로고침하면 지운 기록이 되살아나지 않게 합니다.
+  const kept = persistRecords();
 
   // 검색 중이었다면 남은 기록으로 결과를 다시 계산합니다.
   if (searchKeyword !== "") {
@@ -1076,7 +1132,9 @@ document.querySelector("#deleteYes").addEventListener("click", function () {
   }
 
   renderBoard();
-  boardMessage.textContent = "기록을 지웠습니다. 칸과 연속 일수를 다시 계산했습니다.";
+  boardMessage.textContent = kept
+    ? "기록을 지웠습니다. 칸과 연속 일수를 다시 계산했습니다."
+    : "기록을 지웠지만 이 기기에 반영하지 못했습니다. 새로고침하면 다시 보일 수 있습니다.";
   focusSelectedCell();
 });
 
@@ -1229,16 +1287,20 @@ function renderRecordList() {
   });
 }
 
+// 14주차: 필터 버튼과 저장 뒤 [전체] 복귀가 같은 함수로 범위와 선택 표시를 함께 바꿉니다.
+function setFilter(filter) {
+  currentFilter = filter;
+
+  filterButtons.forEach(function (item) {
+    const selected = item.dataset.filter === filter;
+    item.classList.toggle("is-active", selected);
+    item.setAttribute("aria-pressed", String(selected));
+  });
+}
+
 filterButtons.forEach(function (button) {
   button.addEventListener("click", function () {
-    currentFilter = button.dataset.filter;
-
-    filterButtons.forEach(function (item) {
-      const selected = item === button;
-      item.classList.toggle("is-active", selected);
-      item.setAttribute("aria-pressed", String(selected));
-    });
-
+    setFilter(button.dataset.filter);
     renderRecordList();
 
     // 11주차: 버튼 문구와 표시된 기록 수로 결과를 문장으로 알립니다.
