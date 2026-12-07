@@ -235,7 +235,6 @@ document.addEventListener("keydown", function (event) {
 const recordFlow = document.querySelector("#recordFlow");
 const recordForm = document.querySelector("#recordForm");
 const recordGate = document.querySelector("#recordGate");
-const recordGateLink = document.querySelector("#recordGateLink");
 const recordSteps = document.querySelectorAll(".record-step");
 const recordProgress = document.querySelector("#recordProgress");
 const recordSubject = document.querySelector("#recordSubject");
@@ -1144,7 +1143,8 @@ document.querySelector("#addRecordButton").addEventListener("click", function ()
   goTo("#recordFlow");
 
   if (!agreeCheck.checked) {
-    recordGateLink.focus();
+    // 기말: 안내 확인이 이 영역 안으로 옮겨져, 체크 상자로 바로 초점을 둡니다.
+    agreeCheck.focus();
     return;
   }
 
