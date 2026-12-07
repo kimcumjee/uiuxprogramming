@@ -163,6 +163,40 @@ h3 {
   font-size: 18px;
 }
 
+/* ---------- 기말 · 첫 화면의 대상과 시작 버튼 ---------- */
+.hero .header-description {
+  margin-bottom: 12px;
+}
+
+.hero-audience {
+  max-width: 640px;
+  margin-bottom: 24px;
+  color: var(--ink);
+}
+
+.hero-audience strong {
+  color: var(--brand-strong);
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.hero-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 20px;
+}
+
+@media (max-width: 600px) {
+  .hero-actions a {
+    flex: 1 1 100%;
+  }
+}
+
 .main-nav {
   margin-left: auto;
 }
