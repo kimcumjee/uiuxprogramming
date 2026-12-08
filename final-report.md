@@ -72,4 +72,4 @@
 
 - **최종 점검표 링크:** https://github.com/kimcumjee/uiuxprogramming/blob/main/final-checklist.txt (양식 원본 그대로 작성) · 읽기 쉬운 판 https://github.com/kimcumjee/uiuxprogramming/blob/main/final-checklist.md
 - **대표 화면 또는 시연 링크:** https://kimcumjee.github.io/uiuxprogramming/ (대표 화면: https://github.com/kimcumjee/uiuxprogramming/blob/main/docs/final-after-first-390.png)
-- **이미지·아이콘 등 사용 자료 출처:** 서비스 소개의 달력 이미지 `assets/images/service.jpg` — 출처: (제출 전 작성: 직접 제작 / 생성 도구 이름 / 원본 주소). 이 밖의 아이콘·외부 글꼴·외부 라이브러리는 쓰지 않았습니다.
+- **이미지·아이콘 등 사용 자료 출처:** 서비스 소개의 달력 이미지 `assets/images/service.jpg` — 출처: 직접 제작 — HTML/CSS로 달력 화면을 만든 뒤 브라우저에서 캡처해 JPEG로 저장. 이 밖의 아이콘·외부 글꼴·외부 라이브러리는 쓰지 않았습니다.
