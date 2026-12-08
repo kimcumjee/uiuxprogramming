@@ -11,8 +11,8 @@
 | --- | --- |
 | 최종 배포 주소 | https://kimcumjee.github.io/uiuxprogramming/ |
 | GitHub 저장소 | https://github.com/kimcumjee/uiuxprogramming |
-| 사이트 완성 보고서 | [final-report.md](final-report.md) |
-| 최종 점검표 | [final-checklist.md](final-checklist.md) |
+| 사이트 완성 보고서 (12번 양식) | [final-report.txt](final-report.txt) · 읽기 쉬운 판 [final-report.md](final-report.md) |
+| 최종 점검표 (13번 양식) | [final-checklist.txt](final-checklist.txt) · 읽기 쉬운 판 [final-checklist.md](final-checklist.md) |
 | 중간고사 제출 버전 (이전 버전) | https://github.com/kimcumjee/uiuxprogramming/tree/7babddb |
 
 ### 1. 주요 사용자와 목표
